@@ -12,6 +12,8 @@ if (ffmpegStatic) {
     process.env.PATH += path.delimiter + path.dirname(ffmpegStatic);
 }
 
+const { setupTerminalInput } = require('./src/services/terminalService');
+
 const client = new Client({
     intents: [
         GatewayIntentBits.Guilds,
@@ -32,5 +34,8 @@ client.distube = setupMusicService(client);
 // Load Handlers
 loadEvents(client);
 loadCommands(client);
+
+// Setup Terminal Input
+setupTerminalInput(client);
 
 client.login(process.env.DISCORD_TOKEN);

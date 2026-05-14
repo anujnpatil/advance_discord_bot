@@ -1,56 +1,78 @@
 const { DisTube } = require('distube');
 const { SpotifyPlugin } = require('@distube/spotify');
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('discord.js');
+const { EmbedBuilder } = require('discord.js');
+const { PlayDlPlugin } = require('./PlayDlPlugin');
 
 const setupMusicService = (client) => {
     const distube = new DisTube(client, {
         plugins: [
+            // Sequence matters: PlayDlPlugin first to override default youtube handling
+            new PlayDlPlugin(),
             new SpotifyPlugin()
-        ]
+        ],
+        emitNewSongOnly: true,
+        ffmpeg: {
+            path: require('ffmpeg-static')
+        }
     });
+
+    const colors = {
+        primary: '#5865F2',
+        success: '#2ECC71',
+        error: '#ED4245',
+        warning: '#FEE75C'
+    };
 
     distube
         .on('playSong', (queue, song) => {
-             const row = new ActionRowBuilder()
-                .addComponents(
-                    new ButtonBuilder().setCustomId('music_pause').setLabel('Pause/Resume').setStyle(ButtonStyle.Primary),
-                    new ButtonBuilder().setCustomId('music_skip').setLabel('Skip').setStyle(ButtonStyle.Secondary),
-                    new ButtonBuilder().setCustomId('music_stop').setLabel('Stop').setStyle(ButtonStyle.Danger)
-                );
-
              const embed = new EmbedBuilder()
-                .setColor('#2F3136')
+                .setColor(colors.primary)
                 .setTitle('🎶 Now Playing')
-                .setDescription(`[${song.name}](${song.url}) - \`${song.formattedDuration}\``)
+                .setURL(song.url)
+                .setDescription(`**${song.name}**`)
+                .addFields(
+                    { name: 'Duration', value: song.formattedDuration, inline: true },
+                    { name: 'Requested by', value: song.user.toString(), inline: true }
+                )
                 .setThumbnail(song.thumbnail)
-                .setFooter({ text: `Requested by ${song.user.tag}`, iconURL: song.user.displayAvatarURL() });
+                .setTimestamp()
+                .setFooter({ text: `Via ${song.source.toUpperCase()}` });
 
-             queue.textChannel?.send({ embeds: [embed], components: [row] });
+             queue.textChannel?.send({ embeds: [embed] });
         })
         .on('addSong', (queue, song) => {
              const embed = new EmbedBuilder()
-                 .setColor('#2F3136')
-                 .setDescription(`✅ Added [${song.name}](${song.url}) - \`${song.formattedDuration}\` to the queue by ${song.user}`);
+                 .setColor(colors.success)
+                 .setDescription(`✅ **Enqueued:** [${song.name}](${song.url}) - \`${song.formattedDuration}\``);
              queue.textChannel?.send({ embeds: [embed] });
         })
         .on('addList', (queue, playlist) => {
              const embed = new EmbedBuilder()
-                 .setColor('#2F3136')
-                 .setDescription(`✅ Added \`${playlist.name}\` playlist (${playlist.songs.length} songs) to queue`);
+                 .setColor(colors.success)
+                 .setDescription(`✅ **Playlist Enqueued:** \`${playlist.name}\` (${playlist.songs.length} songs)`);
              queue.textChannel?.send({ embeds: [embed] });
         })
-        .on('error', (channel, e) => {
-            if (channel) channel.send(`❌ An error encountered: ${e.message.slice(0, 1970)}`);
-            else console.error(e);
+        .on('error', (error, queue) => {
+            console.error("--- Music Error ---");
+            console.error(error);
+            console.error("-------------------");
+            
+            const errorMessage = error.message || error.toString() || 'Unknown Playback Error';
+            
+            const embed = new EmbedBuilder()
+                .setColor(colors.error)
+                .setTitle('❌ Playback Error')
+                .setDescription(`\`\`\`${errorMessage.slice(0, 1900)}\`\`\``);
+            
+            if (queue?.textChannel) {
+                queue.textChannel.send({ embeds: [embed] }).catch(() => {});
+            }
         })
         .on('empty', queue => {
-            queue.textChannel?.send('Voice channel is empty! Leaving the channel...');
-        })
-        .on('searchNoResult', (message, query) => {
-            message.channel.send(`❌ No result found for \`${query}\`!`);
+            queue.textChannel?.send('Voice channel is empty! I\'m leaving.');
         })
         .on('finish', queue => {
-            queue.textChannel?.send('Queue finished, leaving the channel!');
+            queue.textChannel?.send('Queue finished!');
         });
 
     return distube;

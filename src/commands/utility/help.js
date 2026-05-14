@@ -19,8 +19,7 @@ module.exports = {
                     { label: '🎵 Music', description: 'Advanced Music System commands', value: 'music' },
                     { label: '🛡️ Moderation', description: 'Server moderation commands', value: 'mod' },
                     { label: '⚙️ Utility', description: 'General server utilities', value: 'util' },
-                    { label: '🎉 Fun', description: 'Fun & Interactive minigames', value: 'fun' },
-                    { label: '🤖 AI', description: 'AI-powered smart features', value: 'ai' }
+                    { label: '🎉 Fun', description: 'Fun & Interactive minigames', value: 'fun' }
                 ])
         );
 
